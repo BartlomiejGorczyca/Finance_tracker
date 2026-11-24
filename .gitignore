@@ -1,5 +1,9 @@
-back-end/venv/backend/
+back-end/venv/
 __pycache__/
 .env
 *.log
 *.sqlite3
+*.py[cod]
+node_modules/
+dist/
+.vite/
