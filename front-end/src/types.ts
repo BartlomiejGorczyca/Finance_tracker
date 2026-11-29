@@ -1,0 +1,24 @@
+export type CategoryType = 'income' | 'expense'
+
+export interface Category {
+  id: number
+  name: string
+  type: CategoryType
+  color: string
+  icon: string
+}
+
+export interface Transaction {
+  id: number
+  amount: string
+  date: string
+  description: string
+  category: Category
+}
+
+export interface NewTransaction {
+  amount: string
+  date: string
+  description: string
+  category_id: number
+}
