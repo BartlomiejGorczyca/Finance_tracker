@@ -16,7 +16,7 @@ export default function Transactions() {
   const [date, setDate] = useState(new Date().toISOString().slice(0, 10))
   const [description, setDescription] = useState('')
   const [categoryId, setCategoryId] = useState('')
-
+  const [month, setMonth] = useState('')
   const transactions = useQuery({ queryKey: ['transactions'], queryFn: getTransactions })
   const categories = useQuery({
     queryKey: ['categories'],
@@ -32,7 +32,14 @@ export default function Transactions() {
       setDescription('')
     },
   })
+  const months = Array.from(
+    new Set((transactions.data ?? []).map((transaction) => transaction.date.slice(0, 7))),
+  ).sort().reverse()
 
+  const formatMonth = (value: string) =>
+    new Intl.DateTimeFormat('pl-PL', { month: 'long', year: 'numeric' }).format(
+      new Date(`${value}-01T00:00:00`),
+    )
   const remove = useMutation({
     mutationFn: deleteTransaction,
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['transactions'] }),
@@ -43,10 +50,35 @@ export default function Transactions() {
     create.mutate({ amount, date, description, category_id: Number(categoryId) })
   }
 
+  const visible = (transactions.data ?? []).filter((transaction) =>
+    month === '' ? true : transaction.date.startsWith(month),
+  )
+  const monthLabel = month === '' ? 'wszystkie miesiące' : formatMonth(month)
   return (
     <div className="p-6 space-y-6">
-      <h1 className="text-2xl font-bold text-slate-900">Transakcje</h1>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-2xl font-bold text-slate-900">
+          Transakcje <span className="text-slate-400 font-normal">— {monthLabel}</span>
+        </h1>
 
+        <div className="flex items-end gap-2">
+          <label className="text-sm text-slate-600">
+            Miesiąc
+            <select
+              value={month}
+              onChange={(event) => setMonth(event.target.value)}
+              className="mt-1 border border-slate-300 rounded px-2 py-1"
+            >
+              <option value="">Wszystkie miesiące</option>
+              {months.map((value) => (
+                <option key={value} value={value}>
+                  {formatMonth(value)}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+      </div>
       <form
         onSubmit={handleSubmit}
         className="bg-white border border-slate-200 rounded-lg p-4 grid gap-3 md:grid-cols-5"
@@ -74,7 +106,6 @@ export default function Transactions() {
             className="mt-1 w-full border border-slate-300 rounded px-2 py-1"
           />
         </label>
-
         <label className="text-sm text-slate-600">
           Kategoria
           <select
@@ -91,7 +122,6 @@ export default function Transactions() {
             ))}
           </select>
         </label>
-
         <label className="text-sm text-slate-600">
           Opis
           <input
@@ -133,7 +163,7 @@ export default function Transactions() {
               </tr>
             </thead>
             <tbody>
-              {transactions.data.map((transaction) => (
+              {visible.map((transaction) => (
                 <tr key={transaction.id} className="border-t border-slate-100">
                   <td className="px-4 py-2 text-slate-600">{transaction.date}</td>
                   <td className="px-4 py-2">{transaction.description || '—'}</td>
@@ -167,9 +197,12 @@ export default function Transactions() {
               ))}
             </tbody>
           </table>
-
-          {transactions.data.length === 0 && (
-            <p className="p-4 text-slate-500">Brak transakcji — dodaj pierwszą powyżej.</p>
+          {visible.length === 0 && (
+            <p className="p-4 text-slate-500">
+              {month === ''
+                ? 'Brak transakcji — dodaj pierwszą powyżej.'
+                : 'Brak transakcji w wybranym miesiącu.'}
+            </p>
           )}
         </div>
       )}
