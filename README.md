@@ -26,38 +26,32 @@ Below is a list of the planned application features.
 
 ## Stack
 
-**Frontend:**
+**Frontend**
 
-- React 19.3.0 + Typescript 7.0.2 + vite 8.3.2
-- React Router 8.4.0
-- TanStack Query 5 + Zustand 5.0.15
-- Tailwind CSS 4.3.3
-- Recharts 3.10.1
-- React hook form 7.89.0 + zod 4.6.5
+- React 19.3.1 + TypeScript 7.0.2 + Vite 8.3.6
+- React Router 8.5.1
+- TanStack Query 5.108.4
+- Tailwind CSS 4.3.5
+- oxlint 1.90
 
-**backend:**
+**Backend**
 
-- Python 3.14.7 + Django 6.1.2 + Django REST Framework 3.18.1
-- Django ORM
-- DRF Serializers
-- SimpleJWT
-- Django Admin
-- Django Migrations
+- Python 3.14 + Django 6.1.2 + Django REST Framework 3.18.3
+- PostgreSQL 18.6
+- Django ORM, migracje, Django Admin
 
-**database:**
+**Planned**
 
-- PostgresSQL 18.6
-
-**Devops:**
-
-- Docker 29.8.2
-- Github Actions 2.337.0
-- Sentry 2.71.0
-- Prometheus 3.15.0 + Grafana 13.3.0
+- SimpleJWT (logowanie)
+- Recharts (wykresy)
+- React Hook Form + zod (formularze złożone)
+- Zustand (jeśli kontekst przestanie wystarczać)
+- Docker, GitHub Actions, Railway/Vercel
+- Sentry, Prometheus, Grafana (monitoring)
 
 ## How to initialize
 
-requirements: Python 3.14, Node.js 20+, PostgresSQL 18 with 'finance_db' db.
+Requirements: Python 3.14, Node.js 20+, PostgreSQL 18 with 'finance_db' db.
 
 **Backend**
 
@@ -74,7 +68,7 @@ python manage.py runserver
 **Frontend**(second terminal)
 
 ```bash
-cd fron-end
+cd front-end
 npm install
 npm run dev
 ```
