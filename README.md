@@ -73,6 +73,8 @@ npm install
 npm run dev
 ```
 
-App: http://localhost:5173
-API + Browsable API: http://127.0.0.1:8000/api/
-Django Admin panel: http://127.0.0.1:8000/admin/
+**Links**
+
+- App: http://localhost:5173
+- API + Browsable API: http://127.0.0.1:8000/api/
+- Django Admin panel: http://127.0.0.1:8000/admin/
