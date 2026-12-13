@@ -1,19 +1,22 @@
-import { Link } from 'react-router';
+import { NavLink } from "react-router";
+
+const linkClass = ({ isActive }: { isActive: boolean }) =>
+  `px-3 py-2 rounded-md transition ${isActive ? "bg-slate-800 text-white" : "hover:bg-slate-800 hover:text-white"}`;
 
 export default function Sidebar() {
   return (
     <aside className="w-64 bg-slate-900 text-slate-300 h-screen p-4 flex flex-col gap-2">
       <h2 className="text-white text-xl font-bold mb-6 px-2">FinanceTracker</h2>
 
-      <Link to="/" className="px-3 py-2 rounded-md hover:bg-slate-800 hover:text-white transition">
+      <NavLink to="/" end className={linkClass}>
         Dashboard
-      </Link>
-      <Link to="/transactions" className="px-3 py-2 rounded-md hover:bg-slate-800 hover:text-white transition">
+      </NavLink>
+      <NavLink to="/transactions" className={linkClass}>
         Transactions
-      </Link>
-      <Link to="/budgets" className="px-3 py-2 rounded-md hover:bg-slate-800 hover:text-white transition">
+      </NavLink>
+      <NavLink to="/budgets" className={linkClass}>
         Budgets
-      </Link>
+      </NavLink>
     </aside>
   );
 }

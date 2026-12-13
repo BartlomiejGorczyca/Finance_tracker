@@ -1,95 +1,123 @@
-import { useQuery } from '@tanstack/react-query'
-import { getTransactions } from '../lib/api'
-
-const currency = new Intl.NumberFormat('pl-PL', { style: 'currency', currency: 'PLN' })
+import { useMemo, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { getTransactions } from "../lib/api";
+import { useSettings } from "../context/SettingsContext";
+import { formatMonth, monthOf, todayISO } from "../lib/format";
+import StatCard from "../components/ui/StatCard";
+import ProgressBar from "../components/ui/ProgressBar";
+import CategoryBadge from "../components/ui/CategoryBadge";
 
 export default function Dashboard() {
-  const { data = [], isPending, isError } = useQuery({
-    queryKey: ['transactions'],
+  const { formatMoney } = useSettings();
+  const { data, isPending, isError, error } = useQuery({
+    queryKey: ["transactions"],
     queryFn: getTransactions,
-  })
+  });
 
-  if (isPending) return <p className="p-6 text-slate-500">Ładowanie…</p>
-  if (isError) {
-    return <p className="p-6 text-red-600">Nie udało się pobrać danych. Czy backend działa?</p>
-  }
+  const months = useMemo(
+    () =>
+      Array.from(new Set((data ?? []).map((t) => monthOf(t.date))))
+        .sort()
+        .reverse(),
+    [data],
+  );
+  const [pickedMonth, setPickedMonth] = useState<string | null>(null);
+  // Domyślnie najnowszy miesiąc z danymi (w styczniu ekran nie będzie pusty).
+  const month = pickedMonth ?? months[0] ?? monthOf(todayISO());
 
-  // Sumowanie po stronie klienta — dla MVP wystarczy
-  const income = data
-    .filter((transaction) => transaction.category.type === 'income')
-    .reduce((sum, transaction) => sum + Number(transaction.amount), 0)
+  const summary = useMemo(() => {
+    let income = 0;
+    let expense = 0;
+    const byCategory: Record<
+      number,
+      { id: number; name: string; color: string; total: number }
+    > = {};
 
-  const expense = data
-    .filter((transaction) => transaction.category.type === 'expense')
-    .reduce((sum, transaction) => sum + Number(transaction.amount), 0)
+    for (const t of data ?? []) {
+      if (monthOf(t.date) !== month) continue;
+      const value = Number(t.amount);
+      if (t.category.type === "income") {
+        income += value;
+      } else {
+        expense += value;
+        byCategory[t.category.id] ??= {
+          id: t.category.id,
+          name: t.category.name,
+          color: t.category.color,
+          total: 0,
+        };
+        byCategory[t.category.id].total += value;
+      }
+    }
 
-  const balance = income - expense
+    const categories = Object.values(byCategory).sort(
+      (a, b) => b.total - a.total,
+    );
+    return { income, expense, balance: income - expense, categories };
+  }, [data, month]);
 
-  const byCategory = Object.values(
-    data
-      .filter((transaction) => transaction.category.type === 'expense')
-      .reduce<Record<string, { name: string; color: string; total: number }>>(
-        (acc, transaction) => {
-          const key = String(transaction.category.id)
-          acc[key] ??= {
-            name: transaction.category.name,
-            color: transaction.category.color,
-            total: 0,
-          }
-          acc[key].total += Number(transaction.amount)
-          return acc
-        },
-        {},
-      ),
-  ).sort((a, b) => b.total - a.total)
+  if (isPending) return <p className="p-6 text-slate-500">Loading…</p>;
+  if (isError)
+    return (
+      <p className="p-6 text-red-600">
+        Failed to load data: {error.message}
+      </p>
+    );
 
-  const max = Math.max(...byCategory.map((entry) => entry.total), 1)
+  const max = Math.max(...summary.categories.map((c) => c.total), 1);
 
   return (
     <div className="p-6 space-y-8">
-      <h1 className="text-2xl font-bold text-slate-900">Dashboard</h1>
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <h1 className="text-2xl font-bold text-slate-900">Dashboard</h1>
+        <select
+          value={month}
+          onChange={(e) => setPickedMonth(e.target.value)}
+          className="border border-slate-300 rounded px-2 py-1 text-sm"
+        >
+          {months.map((m) => (
+            <option key={m} value={m}>
+              {formatMonth(m)}
+            </option>
+          ))}
+        </select>
+      </div>
 
       <div className="grid gap-4 md:grid-cols-3">
-        <div className="bg-white border border-slate-200 rounded-lg p-4">
-          <p className="text-sm text-slate-500">Przychody</p>
-          <p className="text-2xl font-bold text-emerald-600">{currency.format(income)}</p>
-        </div>
-        <div className="bg-white border border-slate-200 rounded-lg p-4">
-          <p className="text-sm text-slate-500">Wydatki</p>
-          <p className="text-2xl font-bold text-red-600">{currency.format(expense)}</p>
-        </div>
-        <div className="bg-white border border-slate-200 rounded-lg p-4">
-          <p className="text-sm text-slate-500">Bilans</p>
-          <p className={`text-2xl font-bold ${balance >= 0 ? 'text-slate-900' : 'text-red-600'}`}>
-            {currency.format(balance)}
-          </p>
-        </div>
+        <StatCard
+          label="Income"
+          value={formatMoney(summary.income)}
+          tone="positive"
+        />
+        <StatCard
+          label="Expenses"
+          value={formatMoney(summary.expense)}
+          tone="negative"
+        />
+        <StatCard
+          label="Balance"
+          value={formatMoney(summary.balance)}
+          tone={summary.balance >= 0 ? "neutral" : "negative"}
+        />
       </div>
 
       <section className="bg-white border border-slate-200 rounded-lg p-4 space-y-3">
-        <h2 className="font-semibold text-slate-800">Wydatki według kategorii</h2>
-        {byCategory.length === 0 && <p className="text-slate-500 text-sm">Brak wydatków.</p>}
-        {byCategory.map((entry) => (
-          <div key={entry.name} className="space-y-1">
+        <h2 className="font-semibold text-slate-800">Expenses by category</h2>
+        {summary.categories.length === 0 && (
+          <p className="text-slate-500 text-sm">
+            No expenses this month.
+          </p>
+        )}
+        {summary.categories.map((entry) => (
+          <div key={entry.id} className="space-y-1">
             <div className="flex justify-between text-sm">
-              <span className="flex items-center gap-2">
-                <span className="w-2 h-2 rounded-full" style={{ backgroundColor: entry.color }} />
-                {entry.name}
-              </span>
-              <span className="text-slate-600">{currency.format(entry.total)}</span>
+              <CategoryBadge category={entry} />
+              <span className="text-slate-600">{formatMoney(entry.total)}</span>
             </div>
-            <div className="h-2 bg-slate-100 rounded">
-              <div
-                className="h-2 rounded"
-                style={{
-                  width: `${(entry.total / max) * 100}%`,
-                  backgroundColor: entry.color,
-                }}
-              />
-            </div>
+            <ProgressBar value={entry.total} max={max} color={entry.color} />
           </div>
         ))}
       </section>
     </div>
-  )
+  );
 }

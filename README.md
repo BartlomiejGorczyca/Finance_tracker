@@ -8,7 +8,7 @@ This project is being developed as part of the "Front-end Programing" course.
 
 ## Team
 
-Bartek Gorczyca
+Bartek Gorczyca 56002
 
 ## Features
 
@@ -57,4 +57,28 @@ Below is a list of the planned application features.
 
 ## How to initialize
 
----
+requirements: Python 3.14, Node.js 20+, PostgresSQL 18 with 'finance_db' db.
+
+**Backend**
+
+```bash
+cd back-end
+python3 -m venv venv && source venv/bin/activate
+pip install -r requirements.txt
+cp .env.example .env
+python manage.py migrate
+python manage.py createsuperuser
+python manage.py runserver
+```
+
+**Frontend**(second terminal)
+
+```bash
+cd fron-end
+npm install
+npm run dev
+```
+
+App: http://localhost:5173
+API + Browsable API: http://127.0.0.1:8000/api/
+Django Admin panel: http://127.0.0.1:8000/admin/
