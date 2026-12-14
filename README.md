@@ -78,3 +78,21 @@ npm run dev
 - App: http://localhost:5173
 - API + Browsable API: http://127.0.0.1:8000/api/
 - Django Admin panel: http://127.0.0.1:8000/admin/
+
+## Running with Docker
+
+The whole stack (PostgreSQL + Django + React/nginx) runs with one command:
+
+```bash
+docker compose up --build
+```
+
+- Front-end(nginx) - http://localhost:8080
+- API + Browsable API - http://localhost:8080/api/
+- Django admin - http://localhost:8080/admin/
+
+The data base live in the postgre_data volume, so it survives docker compose down. Create an admin account inside the container:
+
+```bash
+docker compose exec backend python manage.py createsuperuser
+```
