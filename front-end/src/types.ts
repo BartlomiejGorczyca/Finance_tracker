@@ -30,3 +30,9 @@ export interface MonthlyBudget {
   month: number;
   limit: number;
 }
+
+export interface User {
+  id: number;
+  username: string;
+  email: string;
+}

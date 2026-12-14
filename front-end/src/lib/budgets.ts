@@ -1,29 +1,23 @@
 import type { MonthlyBudget } from "../types";
-import { monthOf, todayISO } from "./format";
 
-const KEY = "ft-budgets";
+// Klucz per użytkownik — localStorage jest wspólny dla przeglądarki,
+// więc bez id w kluczu każdy widziałby te same budżety.
+const keyFor = (userId: number) => `ft-budgets:${userId}`;
 
-function seedBudgets(): MonthlyBudget[] {
-  const [year, month] = monthOf(todayISO()).split("-").map(Number);
-  return [
-    { id: 1, categoryId: 1, year, month, limit: 1000 },
-    { id: 2, categoryId: 4, year, month, limit: 80 },
-  ];
-}
-
-export function loadBudgets(): MonthlyBudget[] {
+export function loadBudgets(userId: number): MonthlyBudget[] {
   try {
-    const raw = localStorage.getItem(KEY);
-    return raw ? (JSON.parse(raw) as MonthlyBudget[]) : seedBudgets();
+    const raw = localStorage.getItem(keyFor(userId));
+    return raw ? (JSON.parse(raw) as MonthlyBudget[]) : [];
   } catch {
-    return seedBudgets();
+    return []; // zepsuty JSON → traktujemy jak brak danych
   }
 }
 
-export function saveBudgets(budgets: MonthlyBudget[]) {
-  localStorage.setItem(KEY, JSON.stringify(budgets));
+export function saveBudgets(userId: number, budgets: MonthlyBudget[]) {
+  localStorage.setItem(keyFor(userId), JSON.stringify(budgets));
 }
 
+// Jeden budżet na kategorię i miesiąc: nadpisz limit albo dodaj nowy.
 export function upsertBudget(
   budgets: MonthlyBudget[],
   data: Omit<MonthlyBudget, "id">,

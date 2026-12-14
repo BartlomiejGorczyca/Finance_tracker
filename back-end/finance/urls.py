@@ -1,13 +1,14 @@
+from django.urls import path
 from rest_framework.routers import DefaultRouter
 
-from .views import CategoryViewSet, TransactionViewSet
+from .views import CategoryViewSet, MeView, RegisterView, TransactionViewSet
 
-# Router sam generuje:
-#   /api/transactions/      (list, create)
-#   /api/transactions/<id>/ (retrieve, update, destroy)
-#   /api/categories/        (list)
 router = DefaultRouter()
-router.register("transactions", TransactionViewSet)   # bez ukośników w prefiksie
+router.register("transactions", TransactionViewSet)
 router.register("categories", CategoryViewSet)
 
-urlpatterns = router.urls
+urlpatterns = [
+    path("register/", RegisterView.as_view(), name="register"),
+    path("me/", MeView.as_view(), name="me"),
+    *router.urls,
+]

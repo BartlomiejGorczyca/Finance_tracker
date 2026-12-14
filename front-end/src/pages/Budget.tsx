@@ -4,19 +4,23 @@ import { getCategories, getTransactions } from "../lib/api";
 import { loadBudgets, saveBudgets, upsertBudget } from "../lib/budgets";
 import type { MonthlyBudget } from "../types";
 import { useSettings } from "../context/SettingsContext";
+import { useAuth } from "../context/AuthContext";
 import { formatMonth, isValidMonth, monthOf, todayISO } from "../lib/format";
 import CategoryBadge from "../components/ui/CategoryBadge";
 import ProgressBar from "../components/ui/ProgressBar";
 
 export default function Budget() {
   const { formatMoney } = useSettings();
+  const { user } = useAuth();
+  const userId = user?.id ?? 0;
 
-  // Leniwa inicjalizacja: localStorage czytany tylko przy pierwszym renderze.
-  const [budgets, setBudgets] = useState<MonthlyBudget[]>(loadBudgets);
+  const [budgets, setBudgets] = useState<MonthlyBudget[]>(() =>
+    loadBudgets(userId),
+  );
 
   useEffect(() => {
-    saveBudgets(budgets);
-  }, [budgets]);
+    saveBudgets(userId, budgets);
+  }, [budgets, userId]);
 
   const [month, setMonth] = useState(() => monthOf(todayISO())); // "YYYY-MM"
   const activateMonth = isValidMonth(month) ? month : monthOf(todayISO());

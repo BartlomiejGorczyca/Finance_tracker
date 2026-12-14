@@ -1,42 +1,66 @@
 from django.contrib.auth import get_user_model
-from rest_framework import viewsets
+from rest_framework import generics, permissions, status, viewsets
+from rest_framework.response import Response
+from rest_framework_simplejwt.tokens import RefreshToken
 
 from .models import Category, Transaction
-from .serializers import CategorySerializer, TransactionSerializer
+from .serializers import (
+    CategorySerializer,
+    RegisterSerializer,
+    TransactionSerializer,
+    UserSerializer,
+)
 
 User = get_user_model()
 
 
-def current_owner():
-    """MVP without authentication: every transaction is assigned to the admin account.
+def tokens_for(user):
+    refresh = RefreshToken.for_user(user)
+    return {"access": str(refresh.access_token), "refresh": str(refresh)}
 
-    This helper disappears once JWT is in place — the owner will be request.user.
-    """
-    return User.objects.filter(is_superuser=True).order_by("id").first()
+
+class RegisterView(generics.CreateAPIView):
+    """POST /api/register/ — create an account and return a JWT pair."""
+
+    permission_classes = [permissions.AllowAny]
+    serializer_class = RegisterSerializer
+
+    def create(self, request, *args, **kwargs):
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        user = serializer.save()
+        return Response(
+            {"user": UserSerializer(user).data, **tokens_for(user)},
+            status=status.HTTP_201_CREATED,
+        )
+
+
+class MeView(generics.RetrieveAPIView):
+    """GET /api/me/ — the currently authenticated user."""
+
+    serializer_class = UserSerializer
+
+    def get_object(self):
+        return self.request.user
 
 
 class CategoryViewSet(viewsets.ReadOnlyModelViewSet):
-    """GET /api/categories/ — category list used by the transaction form."""
+    """GET /api/categories/ — shared category list used by the form."""
+
     queryset = Category.objects.all().order_by("name")
     serializer_class = CategorySerializer
 
 
 class TransactionViewSet(viewsets.ModelViewSet):
-    """Full CRUD: GET/POST /api/transactions/, GET/PUT/PATCH/DELETE /api/transactions/<id>/.
+    """CRUD on the logged-in user's transactions."""
 
-    ModelViewSet = list + create + retrieve + update + destroy in one class;
-    DRF picks the handler based on the HTTP method.
-    """
-    # select_related("category") = JOIN, so listing transactions does not cause N+1 queries.
-    # .all() returns a fresh QuerySet; DRF clones it per request (without it the results
-    # would be cached between requests).
-    queryset = Transaction.objects.select_related("category").all().order_by("-date", "-id")
+    queryset = (
+        Transaction.objects.select_related("category").all().order_by("-date", "-id")
+    )
     serializer_class = TransactionSerializer
 
-    def perform_create(self, serializer):
-        """Called by DRF right before saving — this is where we inject the owner.
+    def get_queryset(self):
+        return super().get_queryset().filter(owner=self.request.user)
 
-        The serializer has no `owner` field (clients must not set it),
-        so we assign it on the server side.
-        """
-        serializer.save(owner=current_owner())
+    def perform_create(self, serializer):
+        serializer.save(owner=self.request.user)

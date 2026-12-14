@@ -1,12 +1,63 @@
-import type { Category, NewTransaction, Transaction } from "../types";
+import type { Category, NewTransaction, Transaction, User } from "../types";
 
 const API_URL = "/api";
+const ACCESS_KEY = "ft-access";
+const REFRESH_KEY = "ft-refresh";
 
-async function request<T>(path: string, options?: RequestInit): Promise<T> {
-  const response = await fetch(`${API_URL}${path}`, {
+export const getAccessToken = () => localStorage.getItem(ACCESS_KEY);
+
+export function setTokens(access: string, refresh: string) {
+  localStorage.setItem(ACCESS_KEY, access);
+  localStorage.setItem(REFRESH_KEY, refresh);
+}
+
+export function clearTokens() {
+  localStorage.removeItem(ACCESS_KEY);
+  localStorage.removeItem(REFRESH_KEY);
+}
+
+async function refreshAccessToken(): Promise<string | null> {
+  const refresh = localStorage.getItem(REFRESH_KEY);
+  if (!refresh) return null;
+
+  const response = await fetch(`${API_URL}/token/refresh/`, {
+    method: "POST",
     headers: { "Content-Type": "application/json" },
-    ...options,
+    body: JSON.stringify({ refresh }),
   });
+
+  if (!response.ok) {
+    // Refresh wygasł — sesja skończona, wracamy do logowania.
+    clearTokens();
+    window.location.assign("/login");
+    return null;
+  }
+
+  const data = (await response.json()) as { access: string };
+  localStorage.setItem(ACCESS_KEY, data.access);
+  return data.access;
+}
+
+async function request<T>(
+  path: string,
+  options?: RequestInit,
+  retry = true,
+): Promise<T> {
+  const token = getAccessToken();
+  const response = await fetch(`${API_URL}${path}`, {
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...(options?.headers ?? {}),
+    },
+  });
+
+  // Access wygasł → odśwież i powtórz żądanie (tylko raz).
+  if (response.status === 401 && retry) {
+    const fresh = await refreshAccessToken();
+    if (fresh) return request<T>(path, options, false);
+  }
 
   if (!response.ok) {
     const body = await response.text();
@@ -17,6 +68,26 @@ async function request<T>(path: string, options?: RequestInit): Promise<T> {
 
   return response.json() as Promise<T>;
 }
+
+export const login = (username: string, password: string) =>
+  request<{ access: string; refresh: string }>(
+    "/token/",
+    { method: "POST", body: JSON.stringify({ username, password }) },
+    false,
+  );
+
+export const register = (data: {
+  username: string;
+  email?: string;
+  password: string;
+}) =>
+  request<{ access: string; refresh: string; user: User }>(
+    "/register/",
+    { method: "POST", body: JSON.stringify(data) },
+    false,
+  );
+
+export const getMe = () => request<User>("/me/");
 
 export const getTransactions = () => request<Transaction[]>("/transactions/");
 export const getTransaction = (id: number) =>
