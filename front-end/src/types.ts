@@ -36,3 +36,10 @@ export interface User {
   username: string;
   email: string;
 }
+
+export interface NewCategory {
+  name: string;
+  type: CategoryType;
+  color: string;
+  icon: string;
+}

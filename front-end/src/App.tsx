@@ -7,6 +7,7 @@ import TransactionDetails from "./pages/TransactionDetails";
 import Budget from "./pages/Budget";
 import Login from "./pages/Login";
 import Register from "./pages/Register";
+import Categories from "./pages/Categories";
 
 export default function App() {
   return (
@@ -24,6 +25,7 @@ export default function App() {
         <Route path="/" element={<Dashboard />} />
         <Route path="/transactions" element={<Transactions />} />
         <Route path="/transactions/:id" element={<TransactionDetails />} />
+        <Route path="/categories" element={<Categories />} />
         <Route path="/budgets" element={<Budget />} />
         <Route path="*" element={<p className="p-6">Page not found.</p>} />
       </Route>

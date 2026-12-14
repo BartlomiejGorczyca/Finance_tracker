@@ -1,6 +1,7 @@
 from rest_framework import serializers
 from .models import Category, Transaction
 from django.contrib.auth import get_user_model
+import re
 
 User = get_user_model()
 
@@ -9,6 +10,11 @@ class CategorySerializer(serializers.ModelSerializer):
     class Meta:
         model = Category
         fields = ["id", "name", "type", "color", "icon"]
+
+    def validated_color(self, value):
+        if not re.fullmatch(r"#[0-9a-fA-F]{6}", value):
+            raise serializers.ValidationError("Color must be a hex value like #ef4444.")
+        return value
 
 
 class TransactionSerializer(serializers.ModelSerializer):

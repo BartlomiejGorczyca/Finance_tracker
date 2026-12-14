@@ -14,6 +14,9 @@ export default function Sidebar() {
       <NavLink to="/transactions" className={linkClass}>
         Transactions
       </NavLink>
+      <NavLink to="/categories" className={linkClass}>
+        Categories
+      </NavLink>
       <NavLink to="/budgets" className={linkClass}>
         Budgets
       </NavLink>

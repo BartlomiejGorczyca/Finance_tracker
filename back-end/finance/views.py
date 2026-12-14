@@ -44,11 +44,27 @@ class MeView(generics.RetrieveAPIView):
         return self.request.user
 
 
-class CategoryViewSet(viewsets.ReadOnlyModelViewSet):
-    """GET /api/categories/ — shared category list used by the form."""
+class CategoryViewSet(viewsets.ModelViewSet):
+    """CRUD on the logged-in user's categories."""
 
     queryset = Category.objects.all().order_by("name")
     serializer_class = CategorySerializer
+
+    def get_queryset(self):
+        return super().get_queryset().filter(owner=self.request.user)
+
+    def perform_create(self, serializer):
+        serializer.save(owner=self.request.user)
+
+    def destroy(self, request, *args, **kwargs):
+        category = self.get_object()
+        # Kaskadowe usunięcie zabrałoby transakcje i budżety — blokujemy.
+        if category.transaction_set.exists() or category.budget_set.exists():
+            return Response(
+                {"detail": "Cannot delete a category that is still in use."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        return super().destroy(request, *args, **kwargs)
 
 
 class TransactionViewSet(viewsets.ModelViewSet):

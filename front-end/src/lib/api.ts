@@ -1,4 +1,10 @@
-import type { Category, NewTransaction, Transaction, User } from "../types";
+import type {
+  Category,
+  NewCategory,
+  NewTransaction,
+  Transaction,
+  User,
+} from "../types";
 
 const API_URL = "/api";
 const ACCESS_KEY = "ft-access";
@@ -27,7 +33,6 @@ async function refreshAccessToken(): Promise<string | null> {
   });
 
   if (!response.ok) {
-    // Refresh wygasł — sesja skończona, wracamy do logowania.
     clearTokens();
     window.location.assign("/login");
     return null;
@@ -53,7 +58,6 @@ async function request<T>(
     },
   });
 
-  // Access wygasł → odśwież i powtórz żądanie (tylko raz).
   if (response.status === 401 && retry) {
     const fresh = await refreshAccessToken();
     if (fresh) return request<T>(path, options, false);
@@ -102,3 +106,18 @@ export const createTransaction = (data: NewTransaction) =>
 
 export const deleteTransaction = (id: number) =>
   request<void>(`/transactions/${id}/`, { method: "DELETE" });
+
+export const createCategory = (data: NewCategory) =>
+  request<Category>("/categories/", {
+    method: "POST",
+    body: JSON.stringify(data),
+  });
+
+export const updateCategory = (id: number, data: NewCategory) =>
+  request<Category>(`/categories/${id}/`, {
+    method: "PATCH",
+    body: JSON.stringify(data),
+  });
+
+export const deleteCategory = (id: number) =>
+  request<void>(`/categories/${id}/`, { method: "DELETE" });

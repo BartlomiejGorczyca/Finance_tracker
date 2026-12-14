@@ -1,11 +1,29 @@
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import {
+  Bar,
+  BarChart,
+  CartesianGrid,
+  Cell,
+  Legend,
+  Pie,
+  PieChart,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from "recharts";
 import { getTransactions } from "../lib/api";
 import { useSettings } from "../context/SettingsContext";
 import { formatMonth, monthOf, todayISO } from "../lib/format";
 import StatCard from "../components/ui/StatCard";
 import ProgressBar from "../components/ui/ProgressBar";
 import CategoryBadge from "../components/ui/CategoryBadge";
+
+const shortMonth = (value: string) =>
+  new Intl.DateTimeFormat("en-GB", { month: "short" }).format(
+    new Date(`${value}-01T00:00:00`),
+  );
 
 export default function Dashboard() {
   const { formatMoney } = useSettings();
@@ -22,7 +40,6 @@ export default function Dashboard() {
     [data],
   );
   const [pickedMonth, setPickedMonth] = useState<string | null>(null);
-  // Domyślnie najnowszy miesiąc z danymi (w styczniu ekran nie będzie pusty).
   const month = pickedMonth ?? months[0] ?? monthOf(todayISO());
 
   const summary = useMemo(() => {
@@ -56,12 +73,28 @@ export default function Dashboard() {
     return { income, expense, balance: income - expense, categories };
   }, [data, month]);
 
+  const trend = useMemo(() => {
+    const byMonth: Record<
+      string,
+      { month: string; income: number; expense: number }
+    > = {};
+
+    for (const t of data ?? []) {
+      const m = monthOf(t.date);
+      byMonth[m] ??= { month: m, income: 0, expense: 0 };
+      if (t.category.type === "income") byMonth[m].income += Number(t.amount);
+      else byMonth[m].expense += Number(t.amount);
+    }
+
+    return Object.values(byMonth)
+      .sort((a, b) => a.month.localeCompare(b.month))
+      .slice(-6);
+  }, [data]);
+
   if (isPending) return <p className="p-6 text-slate-500">Loading…</p>;
   if (isError)
     return (
-      <p className="p-6 text-red-600">
-        Failed to load data: {error.message}
-      </p>
+      <p className="p-6 text-red-600">Failed to load data: {error.message}</p>
     );
 
   const max = Math.max(...summary.categories.map((c) => c.total), 1);
@@ -104,9 +137,7 @@ export default function Dashboard() {
       <section className="bg-white border border-slate-200 rounded-lg p-4 space-y-3">
         <h2 className="font-semibold text-slate-800">Expenses by category</h2>
         {summary.categories.length === 0 && (
-          <p className="text-slate-500 text-sm">
-            No expenses this month.
-          </p>
+          <p className="text-slate-500 text-sm">No expenses this month.</p>
         )}
         {summary.categories.map((entry) => (
           <div key={entry.id} className="space-y-1">
@@ -118,6 +149,73 @@ export default function Dashboard() {
           </div>
         ))}
       </section>
+
+      <div className="grid gap-4 lg:grid-cols-2">
+        <section className="bg-white border border-slate-200 rounded-lg p-4">
+          <h2 className="font-semibold text-slate-800 mb-2">
+            Share of expenses
+          </h2>
+          {summary.categories.length === 0 ? (
+            <p className="text-slate-500 text-sm">No expenses this month.</p>
+          ) : (
+            <div className="h-72">
+              <ResponsiveContainer width="100%" height="100%">
+                <PieChart>
+                  <Pie
+                    data={summary.categories}
+                    dataKey="total"
+                    nameKey="name"
+                    innerRadius={60}
+                    outerRadius={100}
+                    paddingAngle={2}
+                  >
+                    {summary.categories.map((entry) => (
+                      <Cell key={entry.id} fill={entry.color} />
+                    ))}
+                  </Pie>
+                  <Tooltip formatter={(value) => formatMoney(Number(value))} />
+                  <Legend />
+                </PieChart>
+              </ResponsiveContainer>
+            </div>
+          )}
+        </section>
+
+        <section className="bg-white border border-slate-200 rounded-lg p-4">
+          <h2 className="font-semibold text-slate-800 mb-2">Monthly trend</h2>
+          {trend.length === 0 ? (
+            <p className="text-slate-500 text-sm">No data yet.</p>
+          ) : (
+            <div className="h-72">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={trend}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
+                  <XAxis dataKey="month" tickFormatter={shortMonth} />
+                  <YAxis
+                    tickFormatter={(value) =>
+                      Number(value).toLocaleString("en-GB")
+                    }
+                  />
+                  <Tooltip formatter={(value) => formatMoney(Number(value))} />
+                  <Legend />
+                  <Bar
+                    dataKey="income"
+                    name="Income"
+                    fill="#10b981"
+                    radius={[4, 4, 0, 0]}
+                  />
+                  <Bar
+                    dataKey="expense"
+                    name="Expenses"
+                    fill="#ef4444"
+                    radius={[4, 4, 0, 0]}
+                  />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          )}
+        </section>
+      </div>
     </div>
   );
 }
