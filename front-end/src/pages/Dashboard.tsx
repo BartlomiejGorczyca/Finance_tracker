@@ -13,12 +13,14 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import { getTransactions } from "../lib/api";
+import { getTransactions, getCategories } from "../lib/api";
 import { useSettings } from "../context/SettingsContext";
 import { formatMonth, monthOf, todayISO } from "../lib/format";
 import StatCard from "../components/ui/StatCard";
 import ProgressBar from "../components/ui/ProgressBar";
 import CategoryBadge from "../components/ui/CategoryBadge";
+import { useAuth } from "../context/AuthContext";
+import { loadBudgets } from "../lib/budgets";
 
 const shortMonth = (value: string) =>
   new Intl.DateTimeFormat("en-GB", { month: "short" }).format(
@@ -27,9 +29,14 @@ const shortMonth = (value: string) =>
 
 export default function Dashboard() {
   const { formatMoney } = useSettings();
+  const { user } = useAuth();
   const { data, isPending, isError, error } = useQuery({
     queryKey: ["transactions"],
     queryFn: getTransactions,
+  });
+  const categories = useQuery({
+    queryKey: ["categories"],
+    queryFn: getCategories,
   });
 
   const months = useMemo(
@@ -91,6 +98,21 @@ export default function Dashboard() {
       .slice(-6);
   }, [data]);
 
+  const budgets = useMemo(() => loadBudgets(user?.id ?? 0), [user?.id]);
+
+  const budgetRows = useMemo(() => {
+    const [year, monthNumber] = month.split("-").map(Number);
+    return budgets
+      .filter((b) => b.year === year && b.month === monthNumber)
+      .map((b) => {
+        const spent =
+          summary.categories.find((c) => c.id === b.categoryId)?.total ?? 0;
+        const category = categories.data?.find((c) => c.id === b.categoryId);
+        const percent = b.limit > 0 ? Math.round((spent / b.limit) * 100) : 0;
+        return { budget: b, spent, category, percent };
+      });
+  }, [budgets, month, summary.categories, categories.data]);
+
   if (isPending) return <p className="p-6 text-slate-500">Loading…</p>;
   if (isError)
     return (
@@ -133,7 +155,37 @@ export default function Dashboard() {
           tone={summary.balance >= 0 ? "neutral" : "negative"}
         />
       </div>
-
+      {budgetRows.length > 0 && (
+        <section className="bg-white border border-slate-200 rounded-lg p-4 space-y-3">
+          <h2 className="font-semibold text-slate-800">Budgets</h2>
+          {budgetRows.map(({ budget, category, spent, percent }) => (
+            <div key={budget.id} className="space-y-1">
+              <div className="flex justify-between text-sm">
+                {category ? (
+                  <CategoryBadge category={category} />
+                ) : (
+                  <span>Category #{budget.categoryId}</span>
+                )}
+                <span
+                  className={
+                    percent > 100
+                      ? "text-red-600 font-semibold"
+                      : "text-slate-600"
+                  }
+                >
+                  {formatMoney(spent)} of {formatMoney(budget.limit)} ({percent}
+                  %){percent > 100 ? " — over budget" : ""}
+                </span>
+              </div>
+              <ProgressBar
+                value={spent}
+                max={budget.limit}
+                color={category?.color}
+              />
+            </div>
+          ))}
+        </section>
+      )}
       <section className="bg-white border border-slate-200 rounded-lg p-4 space-y-3">
         <h2 className="font-semibold text-slate-800">Expenses by category</h2>
         {summary.categories.length === 0 && (

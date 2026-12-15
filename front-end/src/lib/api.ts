@@ -96,6 +96,11 @@ export const getMe = () => request<User>("/me/");
 export const getTransactions = () => request<Transaction[]>("/transactions/");
 export const getTransaction = (id: number) =>
   request<Transaction>(`/transactions/${id}/`);
+export const updateTransaction = (id: number, data: Partial<NewTransaction>) =>
+  request<Transaction>(`/transactions/${id}/`, {
+    method: "PATCH",
+    body: JSON.stringify(data),
+  });
 export const getCategories = () => request<Category[]>("/categories/");
 
 export const createTransaction = (data: NewTransaction) =>
