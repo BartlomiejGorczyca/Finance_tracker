@@ -39,6 +39,7 @@ export default function Budget() {
   const [formCategory, setFormCategory] = useState("");
   const [limit, setLimit] = useState("");
   const [formError, setFormError] = useState<string | null>(null);
+  const [editingId, setEditingId] = useState<number | null>(null);
 
   const expenseCategories = useMemo(
     () => (categories.data ?? []).filter((c) => c.type === "expense"),
@@ -75,15 +76,45 @@ export default function Budget() {
     if (!Number.isFinite(value) || value <= 0)
       return setFormError("The limit must be a number greater than 0.");
     setFormError(null);
-    setBudgets((prev) =>
-      upsertBudget(prev, {
-        categoryId: Number(formCategory),
-        year,
-        month: monthNumber,
-        limit: value,
-      }),
-    );
+    if (editingId !== null) {
+      setBudgets((prev) =>
+        prev.map((b) =>
+          b.id === editingId
+            ? {
+                ...b,
+                categoryId: Number(formCategory),
+                year,
+                month: monthNumber,
+                limit: value,
+              }
+            : b,
+        ),
+      );
+    } else {
+      setBudgets((prev) =>
+        upsertBudget(prev, {
+          categoryId: Number(formCategory),
+          year,
+          month: monthNumber,
+          limit: value,
+        }),
+      );
+    }
+
+    setEditingId(null);
+    setFormCategory("");
     setLimit("");
+  };
+
+  const startEdit = (budget: MonthlyBudget) => {
+    setEditingId(budget.id);
+    setFormCategory(String(budget.categoryId));
+    setLimit(String(budget.limit));
+    setFormError(null);
+  };
+
+  const removeBudget = (id: number) => {
+    setBudgets((prev) => prev.filter((b) => b.id !== id));
   };
 
   if (categories.isPending || transactions.isPending) {
@@ -142,10 +173,24 @@ export default function Budget() {
         </label>
         <button
           type="submit"
-          className="bg-slate-900 text-white rounded px-4 py-2"
+          className="h-9 bg-slate-900 text-white rounded px-4"
         >
-          Set limit
+          {editingId === null ? "Set limit" : "Save"}
         </button>
+        {editingId !== null && (
+          <button
+            type="button"
+            onClick={() => {
+              setEditingId(null);
+              setFormCategory("");
+              setLimit("");
+              setFormError(null);
+            }}
+            className="text-sm text-slate-500 underline"
+          >
+            Cancel
+          </button>
+        )}{" "}
         {formError && (
           <p className="w-full text-sm text-red-600">{formError}</p>
         )}
@@ -187,6 +232,23 @@ export default function Budget() {
                 max={budget.limit}
                 color={category?.color}
               />
+              <div className="flex justify-end gap-3 text-sm">
+                <button
+                  onClick={() => startEdit(budget)}
+                  className="text-slate-500 hover:text-slate-900"
+                >
+                  Edit
+                </button>
+                <button
+                  onClick={() => {
+                    if (window.confirm("Delete this budget?"))
+                      removeBudget(budget.id);
+                  }}
+                  className="text-red-600 hover:underline"
+                >
+                  Delete
+                </button>
+              </div>
             </li>
           );
         })}
